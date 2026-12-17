@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | AttendAI{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'attendance/admin_theme.css' %}">{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'dashboard' %}" class="un-admin-brand"><span class="un-admin-mark">✓</span> <span>AttendAI<span class="un-brand-dot">.</span><small>Administration</small></span></a></div>
+{% endblock %}
+{% block nav-global %}
+{% if user.is_active and user.is_staff %}
+<nav class="un-admin-links" aria-label="AttendAI workspace">
+  <a href="{% url 'dashboard' %}">Overview</a>
+  {% if perms.attendance.view_matchsuggestion or perms.attendance.change_matchsuggestion %}<a href="{% url 'review' %}">Verification</a>{% endif %}
+  {% if perms.attendance.view_demoattendance or perms.attendance.view_attendance %}<a href="{% url 'daily_report' %}">Reports</a>{% endif %}
+  <a href="{% url 'admin:index' %}">Admin tools</a>
+</nav>
+{% endif %}
+{% endblock %}

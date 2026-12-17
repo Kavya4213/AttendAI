@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{{ title }} | AttendAI{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'premium/admin.css' %}">{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'dashboard' %}" class="aa-admin-brand"><span>✓</span> AttendAI.</a></div>{% endblock %}
+{% block nav-global %}{% if request.user.is_staff %}<nav class="aa-admin-nav"><a href="{% url 'dashboard' %}">Overview</a><a href="{% url 'admin:index' %}">Admin tools</a>{% if perms.attendance.view_person %}<a href="{% url 'employees' %}">Employees</a>{% endif %}{% if perms.attendance.view_recording %}<a href="{% url 'recordings' %}">Recordings</a>{% endif %}</nav>{% endif %}{% endblock %}

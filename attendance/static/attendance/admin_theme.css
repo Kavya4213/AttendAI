@@ -1,0 +1,46 @@
+/* Django 5.x admin palette. Preserve Django forms/actions/authentication. */
+html,html[data-theme="light"],html[data-theme="dark"],html[data-theme="auto"]{
+ color-scheme:light!important;
+ --primary:#5265dc;--secondary:#1c2944;--accent:#a9b8ff;
+ --primary-fg:#fff;--body-fg:#18243b;--body-bg:#f3f5fa;--body-quiet-color:#68758a;--body-medium-color:#52637c;--body-loud-color:#18243b;
+ --header-color:#dce4f8;--header-branding-color:#fff;--header-bg:#142039;--header-link-color:#e1e8fa;
+ --breadcrumbs-fg:#65758d;--breadcrumbs-link-fg:#5265ce;--breadcrumbs-bg:#fff;
+ --link-fg:#475bd0;--link-hover-color:#384ac2;--link-selected-fg:#3248c0;
+ --hairline-color:#edf0f5;--border-color:#dfe5ef;--error-fg:#b42318;
+ --message-success-bg:#e4f6ee;--message-warning-bg:#fff2db;--message-error-bg:#ffebed;
+ --darkened-bg:#f7f9fc;--selected-bg:#eef2ff;--selected-row:#e8edff;
+ --button-fg:#fff;--button-bg:#5265dc;--button-hover-bg:#4154c8;--default-button-bg:#09887c;--default-button-hover-bg:#08776d;
+ --close-button-bg:#67768e;--close-button-hover-bg:#53637a;--delete-button-bg:#b43b47;--delete-button-hover-bg:#a12b39;
+ --object-tools-fg:#fff;--object-tools-bg:#5265dc;--object-tools-hover-bg:#4154c8;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:13px;background:#f3f5fa;color:#18243b}
+#header{background:linear-gradient(110deg,#111c31,#1e2d49);height:auto;min-height:60px;padding:10px 22px;gap:12px;flex-wrap:wrap;box-sizing:border-box}
+#branding{margin-right:auto}#site-name{margin:0!important}.un-admin-brand{display:flex!important;align-items:center;gap:10px;line-height:1.05;color:#fff!important;font-weight:750;font-size:23px;letter-spacing:-.6px;text-decoration:none!important}
+.un-admin-brand small{display:block;color:#b9c7e3;font-size:10px;letter-spacing:0;font-weight:400;margin-top:5px}.un-brand-dot{color:#a6b5ff}.un-admin-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#7991ff,#4f5edc);font-size:25px;flex-shrink:0;color:white}
+#user-tools{color:#dce4f8;font-size:10px;letter-spacing:.1px}#user-tools a{color:#fff;border-bottom-color:#8899bf}.theme-toggle{display:none!important}
+.un-admin-links{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.un-admin-links a{display:inline-block;padding:7px 9px;font-size:11px;font-weight:600;color:#e1e8fa!important;border-radius:6px;border:1px solid #ffffff13;text-decoration:none!important}.un-admin-links a:hover{background:#ffffff20}
+div.breadcrumbs{background:#fff;color:#68758a;border-bottom:1px solid #e5e9f2;padding:12px 24px;font-size:12px}div.breadcrumbs a{color:#5265ce}
+#content{padding:27px 25px}#content h1{color:#18243b;font-size:29px;letter-spacing:-.8px;font-weight:700;margin:0 0 20px}#content h2{color:#18243b;font-weight:650}
+.module{background:#fff;border:1px solid #e5e9f2;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px #18243b07;margin-bottom:15px}
+.module h2,.module caption,.inline-group h2{background:#e9edff!important;color:#34469e!important;font-weight:700;letter-spacing:.2px;padding:11px 13px;text-transform:none}
+.module caption a,.module h2 a{color:#34469e!important;text-decoration:none}
+.module table{width:100%;border-collapse:collapse}.module td,.module th{border-bottom:1px solid #edf0f5;padding:11px 12px}.module tr:last-child td,.module tr:last-child th{border-bottom:0}.row1,.row2{background:#fff}.module tbody tr:hover,.results tbody tr:hover{background:#f4f6fc}
+#nav-sidebar{background:#fff;border-color:#e5e9f2;padding:8px 7px;box-sizing:border-box}#nav-sidebar .module{border:0;box-shadow:none;border-radius:8px}#nav-sidebar .module td,#nav-sidebar .module th{padding:8px 9px;font-size:12px}#nav-sidebar .current-app .section:link,#nav-sidebar .current-app .section:visited{color:#34469e}#nav-sidebar .current-model{background:#e8edff}.toggle-nav-sidebar{background:#f3f5fa;color:#5265dc;border-color:#e5e9f2}#nav-filter{background:#f7f9fc;border:1px solid #dfe5ef;border-radius:7px;margin:7px 0;padding:8px;color:#18243b;box-sizing:border-box;width:100%}
+#content-related{background:#fff;border:1px solid #e5e9f2;border-radius:12px;overflow:hidden}#content-related .module{border:0;box-shadow:none;margin-bottom:0}#content-related .module h2{padding:13px;background:#e9edff!important}#content-related .module h3{color:#18243b}
+#changelist .results,#changelist-form{background:#fff}#changelist{background:#fff;border:1px solid #e5e9f2;border-radius:12px;overflow:hidden}#changelist #toolbar{background:#fff;border-bottom:1px solid #e5e9f2;padding:11px 13px}#changelist #toolbar form input[type=text]{border:1px solid #dfe5ef;border-radius:7px;background:#f7f9fc;color:#18243b}#changelist-filter{background:#f7f9fc;border-left:1px solid #e5e9f2}#changelist-filter h2{background:#e9edff;color:#34469e;padding:11px}#changelist .actions{background:#fff;border-color:#e5e9f2}#changelist .paginator{background:#fff;color:#68758a}
+thead th,tfoot td{background:#f5f7fb;color:#52637c;border-color:#e5e9f2;font-size:11px}table thead th.sorted{background:#e9edff}td,th{border-color:#edf0f5}
+input[type=text],input[type=password],input[type=email],input[type=url],input[type=number],input[type=file],input[type=date],input[type=time],textarea,select{background:#fff;color:#18243b;border:1px solid #dfe5ef;border-radius:7px;padding:7px 9px;max-width:100%;box-sizing:border-box}input:focus,select:focus,textarea:focus{outline:2px solid #a9b8ff;outline-offset:1px}input[type=submit],button,.button,.object-tools a:link,.object-tools a:visited{border-radius:8px;box-shadow:none}.object-tools a{background-color:#5265dc!important}.object-tools a:hover{background-color:#4154c8!important}.submit-row{background:#fff;border:1px solid #e5e9f2;border-radius:10px;padding:12px}.form-row{border-color:#edf0f5}
+.login #container{border:1px solid #e5e9f2;border-radius:16px;box-shadow:0 12px 45px #18243b12;overflow:hidden;background:#fff}.login #header{justify-content:center}.login #branding{margin:0}.login #content{padding:24px}.login #content-main form{background:white}
+@media(max-width:1024px){#header{padding:10px 14px}.un-admin-links{order:4;width:100%}#content{padding:20px 16px}}
+@media(max-width:767px){#content h1{font-size:23px}#header{gap:8px}.un-admin-brand{font-size:20px}.un-admin-links a{padding:6px}.un-admin-links{gap:3px}}
+/* Match the workspace navigation while retaining Django's model tree. */
+#nav-sidebar{background:#17243b;color:#dce4f8;border-color:#1e2d49}
+#nav-sidebar .module,#nav-sidebar .module table,#nav-sidebar .module tr,#nav-sidebar .module td,#nav-sidebar .module th{background:transparent;color:#dce4f8;border-color:#ffffff0b}
+#nav-sidebar .module caption{background:#233452!important;color:#cbd8f5!important}
+#nav-sidebar a,#nav-sidebar .module caption a{color:#dce4f8!important}
+#nav-sidebar .module .addlink{color:#a9c1ff!important}
+#nav-sidebar .current-model{background:#5265dc!important;color:white!important}
+#nav-sidebar .current-model a{color:white!important}
+#nav-sidebar tbody tr:hover{background:#ffffff12}
+#nav-sidebar #nav-filter{background:#233452;border-color:#405273;color:white}
+#nav-sidebar #nav-filter::placeholder{color:#bac6df}

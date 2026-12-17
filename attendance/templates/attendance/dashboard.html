@@ -1,0 +1,45 @@
+{% extends "attendance/base.html" %}
+{% block title %}Overview | AttendAI{% endblock %}
+{% block home_active %}active{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+{% block content %}
+<div class="un-home">
+  <header class="un-hero">
+    <div class="un-hero-copy">
+      <div class="un-date">{{ today|date:"l, j F Y" }}</div>
+      <h1>Attendance,<br>in focus<span>.</span></h1>
+      <p>Manage recognition evidence, verify assignments and review daily attendance from one workspace.</p>
+      <div class="un-actions">
+        {% if perms.attendance.add_recording %}<a class="un-button solid" href="{% url 'admin:attendance_recording_add' %}">+ Upload recording</a>{% endif %}
+        {% if perms.attendance.view_matchsuggestion or perms.attendance.change_matchsuggestion %}<a class="un-button glass" href="{% url 'review' %}">Review suggestions →</a>{% endif %}
+      </div>
+    </div>
+    <div class="un-hero-art" aria-hidden="true"><div class="un-orbit a"></div><div class="un-orbit b"></div><div class="un-orbit c"></div><div class="un-glow"></div><div class="un-chip"><div class="un-chip-inner"><span>✓</span></div></div><div class="un-point p1"></div><div class="un-point p2"></div></div>
+  </header>
+  <div class="un-section-heading"><div><h2>Daily overview</h2><p>{% if mode == "demo" %}Simulated attendance · not official records{% else %}Verified attendance · real records{% endif %}</p></div><nav class="un-segment" aria-label="Dataset">{% if perms.attendance.view_demoattendance %}<a href="?mode=demo" {% if mode == "demo" %}class="selected" aria-current="page"{% endif %}>Demo</a>{% endif %}{% if perms.attendance.view_attendance %}<a href="?mode=real" {% if mode == "real" %}class="selected" aria-current="page"{% endif %}>Real</a>{% endif %}</nav></div>
+  <section class="un-metrics">
+    <article class="un-metric"><div class="un-metric-label">Employees <span class="un-icon blue">◎</span></div><strong>{{ employees|default_if_none:"—" }}</strong><small>Registered directory</small></article>
+    <article class="un-metric"><div class="un-metric-label">Verified today <span class="un-icon teal">✓</span></div><strong>{{ present }}</strong><small>Selected dataset</small></article>
+    <article class="un-metric"><div class="un-metric-label">Recordings <span class="un-icon violet">▷</span></div><strong>{{ recording_count|default_if_none:"—" }}</strong><small>Selected dataset</small></article>
+    <article class="un-metric"><div class="un-metric-label">Pending review <span class="un-icon amber">◷</span></div><strong>{{ pending|default_if_none:"—" }}</strong><small>Awaiting verification</small></article>
+  </section>
+  <section class="un-panels">
+    <article class="un-panel un-trend">
+      <div class="un-panel-head"><div><h2>Attendance trend</h2><p>Verified daily records · past 7 days</p></div><a class="un-text-link" href="{% url 'daily_report' %}?mode={{ mode }}">Full report →</a></div>
+      <div class="un-chart" role="group" aria-label="Verified attendance counts by day">{% for day in trend %}<div class="un-chart-col" title="{{ day.date|date:'d M Y' }}: {{ day.value }}" aria-label="{{ day.date|date:'d M Y' }}: {{ day.value }} verified"><strong>{{ day.value }}</strong><div class="un-chart-track"><div class="un-chart-bar {% if not day.value %}zero{% endif %}" style="--height:{{ day.height }}%;--i:{{ forloop.counter0 }}"></div></div><small>{{ day.label }}</small></div>{% endfor %}</div>
+      <div class="un-panel-foot">{% if total %}{{ total }} verified person-days{% else %}No verified attendance in this period yet.{% endif %}</div>
+    </article>
+    <article class="un-panel un-activity">
+      <div class="un-panel-head"><div><h2>Recording activity</h2><p>Snapshot at page load</p></div>{% if perms.attendance.view_recording or perms.attendance.change_recording %}<a class="un-text-link" href="{% url 'admin:attendance_recording_changelist' %}">View all →</a>{% endif %}</div>
+      <div class="un-queue"><div><small>Processing</small><strong>{{ processing|default_if_none:"—" }}</strong></div><div><small>Complete</small><strong>{{ complete|default_if_none:"—" }}</strong></div></div>
+      <div class="un-recent">{% for recording in recent %}<div class="un-job"><span class="un-job-icon">▷</span><div><strong>Recording #{{ recording.id }}</strong><small>{{ recording.uploaded_at|date:"d M · H:i" }}</small></div><span class="un-state {{ recording.status }}">{{ recording.get_status_display }}</span></div>{% empty %}<p class="un-empty">No recordings available in this dataset.</p>{% endfor %}</div>
+      <a class="un-live-link" href="{% url 'daily_report' %}?mode={{ mode }}">Open live processing status →</a>
+    </article>
+  </section>
+  <section class="un-shortcuts" aria-label="Workspace shortcuts">
+    {% if perms.attendance.view_person or perms.attendance.change_person %}<a href="{% url 'admin:attendance_person_changelist' %}"><span class="un-icon blue">◎</span><div><strong>Employee directory</strong><small>Manage employee records</small></div><span class="un-arrow">→</span></a>{% endif %}
+    {% if perms.attendance.view_matchsuggestion or perms.attendance.change_matchsuggestion %}<a href="{% url 'review' %}"><span class="un-icon violet">✓</span><div><strong>Verification queue</strong><small>Review detection evidence</small></div><span class="un-arrow">→</span></a>{% endif %}
+    <a href="{% url 'daily_report' %}?mode={{ mode }}"><span class="un-icon teal">▤</span><div><strong>Attendance reports</strong><small>Inspect records and export CSV</small></div><span class="un-arrow">→</span></a>
+  </section>
+</div>
+{% endblock %}

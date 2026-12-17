@@ -1,0 +1,60 @@
+{% extends "attendance/base.html" %}
+{% load static %}
+{% block title %}Attendance Analytics | AttendAI{% endblock %}
+{% block breadcrumb %}Attendance Analytics{% endblock %}
+{% block report_active %}active{% endblock %}
+{% block content %}
+<section id="analytics" class="aa-dashboard" data-endpoint="{% url 'dashboard_data' %}" data-date="{{ selected_date|date:'Y-m-d' }}" data-mode="{{ mode }}">
+    <div class="aa-header">
+        <div>
+            <h1>Attendance analytics<span>.</span></h1>
+            <p>{{ selected_date|date:"l, d F Y" }} · {% if mode == "demo" %}Demo data{% else %}Verified records{% endif %}</p>
+        </div>
+        <a class="aa-export" href="{% url 'export_csv' %}?date={{ selected_date|date:'Y-m-d' }}&amp;mode={{ mode }}">↓ &nbsp; Export CSV</a>
+    </div>
+    {% if mode == "demo" %}<div class="aa-notice"><span>Demo</span> Simulated attendance only — not an official attendance report.</div>{% endif %}
+    <form method="GET" class="aa-filters">
+        <div><label for="date">Report date</label><input type="date" name="date" id="date" value="{{ selected_date|date:'Y-m-d' }}" required></div>
+        <div><label for="mode">Dataset</label><select name="mode" id="mode">
+            <option value="demo" {% if mode == "demo" %}selected{% endif %}>Demo attendance</option>
+            <option value="real" {% if mode == "real" %}selected{% endif %}>Real attendance</option>
+        </select></div>
+        <button type="submit">Apply filters</button>
+    </form>
+    <div class="aa-metrics">
+        <article class="aa-metric"><div class="aa-metric-top">Registered employees <span class="aa-icon">◎</span></div><strong>{{ employee_count }}</strong><small>Total directory entries</small></article>
+        <article class="aa-metric"><div class="aa-metric-top">Verified present <span class="aa-icon green">✓</span></div><strong id="aa-present">{{ present_count }}</strong><small>Selected date and dataset</small></article>
+        <article class="aa-metric"><div class="aa-metric-top">Recordings processing <span class="aa-icon violet">◉</span></div><strong id="aa-processing">—</strong><small>Current recording queue</small></article>
+    </div>
+    <div class="aa-grid">
+        <article class="aa-card aa-trend">
+            <header><div><h2>Attendance trend</h2><p>Verified daily records · last 7 days</p></div><span class="aa-tag">7 days</span></header>
+            <div id="aa-chart" class="aa-chart" aria-label="Daily verified attendance" role="group"><p class="aa-chart-empty">Loading attendance data…</p></div>
+            <div class="aa-chart-foot"><span><i></i> Verified present</span><span id="aa-trend-note">Awaiting data</span></div>
+        </article>
+        <article class="aa-card aa-live">
+            <header><div><h2>Processing activity</h2><p>Recording queue · live updates every 5s</p></div><span id="aa-live-badge" class="aa-tag">Connecting</span></header>
+            <div class="aa-visual" id="aa-visual" aria-hidden="true">
+                <div class="aa-orbit"><div class="aa-ring r1"></div><div class="aa-ring r2"></div><div class="aa-ring r3"></div><div class="aa-core"><span></span><span></span><span></span><span></span></div></div>
+                <div class="aa-visual-label"><strong id="aa-visual-title">Connecting</strong><small>Processing visualization · not live video</small></div>
+            </div>
+            <div class="aa-queue"><div><small>Queued</small><b id="aa-queued">—</b></div><div><small>Complete</small><b id="aa-complete">—</b></div><div><small>Failed</small><b id="aa-failed">—</b></div></div>
+            <div id="aa-recent" class="aa-recent"></div>
+            <div class="aa-evidence" id="aa-evidence" hidden><img id="aa-evidence-image" alt="Latest completed recording evidence"><div><strong>Latest saved evidence</strong><small id="aa-evidence-caption"></small><small>Not a live camera feed</small></div></div>
+        </article>
+    </div>
+    <article class="aa-card aa-records">
+        <header><div><h2>Attendance records</h2><p>{{ selected_date|date:"d M Y" }} · {{ present_count }} records at page load</p></div><a class="aa-link" href="{% url 'review' %}">Open verification →</a></header>
+        <div class="aa-table-wrap"><table>
+            <thead><tr><th>Employee</th><th>Attendance date</th><th>First seen (IST)</th><th>Recording</th><th>Status</th></tr></thead>
+            <tbody>{% for record in records %}
+            <tr><td><strong>{{ record.person.name }}</strong><small>{{ record.person.employee_id }}</small></td><td>{{ record.local_date|date:"d M Y" }}</td><td class="aa-time">{{ record.first_seen|date:"H:i:s" }}</td><td>#{{ record.source_suggestion.recording_id }}</td><td><span class="aa-present">Present</span></td></tr>
+            {% empty %}
+            <tr><td colspan="5" class="aa-empty"><div class="aa-empty-icon">▤</div><strong>No verified attendance yet</strong><p>Confirm a pending suggestion for this date, or select another report date.</p><a class="aa-link" href="{% url 'review' %}">Review suggestions →</a></td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+    </article>
+    <footer class="aa-footer"><span id="aa-updated" role="status" aria-live="polite">Connecting to dashboard data…</span><span>Report table refreshes on page reload.</span></footer>
+</section>
+<script src="{% static 'attendance/analytics.js' %}" defer></script>
+{% endblock %}

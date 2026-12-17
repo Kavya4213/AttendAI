@@ -1,0 +1,7 @@
+<section class="panel queue-panel" id="queue-panel">
+<div class="panel-head"><div><h2>Processing activity</h2><p>Recording status · refreshes every 5 seconds</p></div><span class="pill mint" id="live-label">Connecting</span></div>
+<div class="processor {% if data.states.processing %}working{% endif %}" id="processor"><div class="orb" aria-hidden="true"><i></i><i></i><i></i><span class="orb-core"><b>✓</b></span></div><div><strong id="process-label">{% if data.states.processing %}Processing recordings{% elif data.states.pending %}Waiting for worker{% else %}Queue idle{% endif %}</strong><small>Abstract visualization · not live video</small></div></div>
+<div class="queue-stats"><div><small>Queued</small><b id="queued">{{ data.states.pending|default_if_none:"—" }}</b></div><div><small>Complete</small><b id="completed">{{ data.states.complete|default_if_none:"—" }}</b></div><div><small>Failed</small><b id="failed">{{ data.states.failed|default_if_none:"—" }}</b></div></div>
+<div id="recent-jobs" class="job-list">{% for item in data.recent %}<div><span>Recording #{{ item.id }}</span><span class="status {{ item.status }}">{{ item.display }}</span></div>{% empty %}<p class="muted">No recordings in this dataset.</p>{% endfor %}</div>
+<small class="refresh-info" id="updated" role="status">Connecting to database…</small>
+</section>

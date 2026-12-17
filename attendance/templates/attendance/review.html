@@ -1,0 +1,358 @@
+
+{% extends "attendance/base.html" %}
+
+{% block title %}
+Verification | AttendAI
+{% endblock %}
+
+{% block breadcrumb %}
+Verification
+{% endblock %}
+
+{% block review_active %}active{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+
+    <div>
+        <h1>Attendance Verification</h1>
+
+        <p>
+            Review processing results and verify employee assignments.
+        </p>
+    </div>
+
+    <a href="{% url 'daily_report' %}"
+       class="btn btn-primary">
+        View Attendance Report →
+    </a>
+
+</section>
+
+<section class="stats-grid">
+
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <span class="stat-label">
+                Total Suggestions
+            </span>
+
+            <span class="stat-icon icon-blue">
+                ▤
+            </span>
+        </div>
+
+        <div class="stat-value">
+            {{ total }}
+        </div>
+
+    </div>
+
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <span class="stat-label">
+                Pending Reviews
+            </span>
+
+            <span class="stat-icon icon-orange">
+                ◷
+            </span>
+        </div>
+
+        <div class="stat-value">
+            {{ pending }}
+        </div>
+
+    </div>
+
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <span class="stat-label">
+                Reviewed Suggestions
+            </span>
+
+            <span class="stat-icon icon-green">
+                ✓
+            </span>
+        </div>
+
+        <div class="stat-value">
+            {{ reviewed }}
+        </div>
+
+    </div>
+
+</section>
+
+<div class="notice">
+    <strong>Verification notice:</strong>
+    Simulated suggestions are for testing only.
+    Manually verify detection-only results before confirming
+    an employee assignment.
+</div>
+
+<section class="panel">
+
+    <div class="panel-header">
+
+        <div>
+            <h2>Review Queue</h2>
+
+            <p>
+                Face evidence, employee assignments and review decisions.
+            </p>
+        </div>
+
+        <span class="badge pending">
+            {{ pending }} pending
+        </span>
+
+    </div>
+
+    <div class="table-wrapper">
+
+        <table class="data-table">
+
+            <thead>
+                <tr>
+                    <th>Evidence</th>
+                    <th>Employee</th>
+                    <th>Recording</th>
+                    <th>Appearance</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th>Verification</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for suggestion in suggestions %}
+
+                <tr>
+
+                    <td>
+
+                        {% if suggestion.crop %}
+
+                            <a href="{% url 'evidence' suggestion.id %}"
+                               target="_blank"
+                               rel="noopener noreferrer">
+
+                                <img
+                                    src="{% url 'evidence' suggestion.id %}"
+                                    alt="Detection evidence for suggestion {{ suggestion.id }}"
+                                    class="evidence-image"
+                                    loading="lazy"
+                                >
+
+                            </a>
+
+                        {% else %}
+
+                            <div class="evidence-placeholder">
+                                No Image
+                            </div>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        {% if suggestion.person %}
+
+                            <div class="employee-name">
+                                {{ suggestion.person.name }}
+                            </div>
+
+                            <span class="employee-id">
+                                {{ suggestion.person.employee_id }}
+                            </span>
+
+                        {% else %}
+
+                            <div class="employee-name">
+                                Unknown
+                            </div>
+
+                            <span class="employee-id">
+                                Not assigned
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        <span class="recording-id">
+                            #{{ suggestion.recording.id }}
+                        </span>
+
+                        <div class="muted">
+                            Suggestion #{{ suggestion.id }}
+                        </div>
+
+                    </td>
+
+                    <td class="time-value">
+
+                        {{ suggestion.first_seen_offset|floatformat:2 }}
+                        sec
+
+                    </td>
+
+                    <td>
+
+                        {% if suggestion.recording.demo_mode %}
+
+                            <span class="badge demo">
+                                Simulated
+                            </span>
+
+                        {% else %}
+
+                            <span class="badge detection">
+                                Detection Only
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        <span class="badge {{ suggestion.decision }}">
+                            {{ suggestion.get_decision_display }}
+                        </span>
+
+                    </td>
+
+                    <td>
+
+                        {% if suggestion.decision == "pending" %}
+
+                            <form
+                                method="POST"
+                                action="{% url 'review_decision' suggestion.id %}"
+                                class="action-form"
+                            >
+
+                                {% csrf_token %}
+
+                                <select
+                                    name="person_id"
+                                    class="form-control"
+                                    aria-label="Select employee for suggestion {{ suggestion.id }}"
+                                >
+
+                                    <option value="">
+                                        Select employee
+                                    </option>
+
+                                    {% for person in people %}
+
+                                        <option
+                                            value="{{ person.id }}"
+                                            {% if suggestion.person_id == person.id %}
+                                                selected
+                                            {% endif %}
+                                        >
+
+                                            {{ person.employee_id }}
+                                            -
+                                            {{ person.name }}
+
+                                        </option>
+
+                                    {% endfor %}
+
+                                </select>
+
+                                <div class="button-group">
+
+                                    <button
+                                        type="submit"
+                                        name="decision"
+                                        value="confirmed"
+                                        class="btn btn-success btn-small"
+                                    >
+                                        ✓ Confirm
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        name="decision"
+                                        value="rejected"
+                                        class="btn btn-danger btn-small"
+                                    >
+                                        Reject
+                                    </button>
+
+                                </div>
+
+                            </form>
+
+                        {% else %}
+
+                            <div class="review-details">
+
+                                <strong>
+                                    {{ suggestion.reviewed_by.username|default:"Staff" }}
+                                </strong>
+
+                                <div class="muted">
+                                    {{ suggestion.reviewed_at|date:"d M Y" }}
+                                </div>
+
+                                <div class="muted">
+                                    {{ suggestion.reviewed_at|date:"H:i" }}
+                                </div>
+
+                            </div>
+
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="7" class="empty-state">
+
+                        <h3>No suggestions available</h3>
+
+                        <p>
+                            Upload and process a recording to begin.
+                        </p>
+
+                        <br>
+
+                        <a href="{% url 'admin:attendance_recording_add' %}"
+                           class="btn btn-primary">
+                            Upload Recording
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+{% endblock %}

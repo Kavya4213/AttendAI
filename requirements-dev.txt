@@ -1,0 +1,6 @@
+-r requirements.txt
+
+locust
+bandit
+ruff
+pip-audit

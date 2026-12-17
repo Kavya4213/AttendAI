@@ -1,0 +1,6 @@
+<section class="panel chart-panel">
+<div class="panel-head"><div><h2>Attendance trend</h2><p>Verified daily records · past 7 days</p></div><span class="pill lavender">7 days</span></div>
+<div class="chart" id="chart" role="group" aria-label="Seven-day verified attendance">
+{% for item in data.trend %}<div class="bar-col" aria-label="{{ item.date }}: {{ item.count }} verified" title="{{ item.date }}: {{ item.count }}"><b>{{ item.count }}</b><div class="bar-track"><div class="bar {% if not item.count %}zero{% endif %}" style="--height:{{ item.height }}%;--delay:{{ forloop.counter0 }}0ms"></div></div><small>{{ item.label }}</small></div>{% endfor %}
+</div><div class="panel-foot"><span><i class="legend-dot"></i> Verified present</span><span id="trend-total">Daily person-records</span></div>
+</section>
