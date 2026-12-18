@@ -49,7 +49,7 @@ class RecordingAdmin(admin.ModelAdmin):
 
     actions = ["queue_recordings"]
 
-    @admin.action(description="Queue selected recordings")
+    @admin.action(description="Queue selected recordings", permissions=["change"])
     def queue_recordings(self, request, queryset):
 
         count = queryset.filter(
