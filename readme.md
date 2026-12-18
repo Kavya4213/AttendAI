@@ -63,11 +63,14 @@ python manage.py createsuperuser
 
 The virtual environment activation command above is for macOS/Linux. On Windows, use `.venv\Scripts\activate` in Command Prompt.
 
-### Model weights and test inputs
+### Included demo assets
 
-Place the YuNet ONNX weights expected by the processing scripts in `model_weights/`. The upstream [OpenCV Zoo face detector](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) documents the model and its licensing. Use the filename configured in the local processing pipeline.
-
-Model binaries, personal photographs, CCTV footage and generated evidence are intentionally excluded from the repository. Use authorized or synthetic test material only. Additional model files, if required by experimental scripts, must be obtained from their respective sources under their applicable licenses.
+The [YuNet and SFace model files and licenses](model_weights/README.md) and
+[two synthetic, face-free MP4 fixtures](local_inputs/README.md) are included.
+After installing dependencies, run `python scripts/check_demo_assets.py` to
+check hashes, load both models and test decoding and detection without a database.
+The two clips test video handling and do not measure recognition accuracy.
+Keep private clips, reference photos and generated evidence out of Git.
 
 ### Start the application
 
@@ -144,7 +147,7 @@ This mode is separate from synthetic demo mode and detection-only real recording
 
 1. Set the `volunteer_opt_in` checkbox for two to five consenting volunteers in the employee form.
 2. Add two or three authorized, distinct, clear reference photographs per opted-in volunteer using their **Reference photo** action. Exactly one face must be detected in each reference; the worker rejects an invalid enrollment.
-3. Obtain the YuNet detector (`face_detection_yunet_2023mar.onnx`) and SFace recognizer (`face_recognition_sface_2021dec.onnx`) from the [OpenCV face detection and recognition tutorial](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html), subject to their model licenses. Put them in `model_weights/`; they are not included in the repository.
+3. Run `python scripts/check_demo_assets.py` to verify the two bundled ONNX models.
 4. Upload a separate consenting-volunteer MP4 no longer than two minutes with both **Demo mode** and **Volunteer matching** selected. Queue it and run the standard worker.
 5. Inspect known/Unknown suggestions, cosine scores and crops. Confirm only correct proposals; Unknown/withdrawn consent permits rejection only. Filter reports to Demo. Real-mode exports are unchanged.
 
