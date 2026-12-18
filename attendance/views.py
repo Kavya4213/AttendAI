@@ -92,22 +92,17 @@ def review_decision(request, suggestion_id):
     if decision == "confirmed":
 
         person_id = request.POST.get("person_id")
-
-        if not person_id or not person_id.isdigit():
-            return HttpResponseBadRequest(
-                "Please select a valid employee"
-            )
-
-        person = get_object_or_404(
-            Person,
-            pk=int(person_id)
-        )
-
-        if suggestion.recording.volunteer_matching:
-            if suggestion.person_id != person.pk or not person.volunteer_opt_in:
-                return HttpResponseBadRequest(
-                    "Unknown, changed or withdrawn volunteer suggestion cannot be confirmed."
-                )
+        if suggestion.recording.demo_mode:
+            # Bind acceptance to the stored candidate, never a client-selected ID.
+            person = suggestion.person
+            if not person or (person_id is not None and person_id != str(person.pk)):
+                return HttpResponseBadRequest("Unknown or changed candidate.")
+            if suggestion.recording.volunteer_matching and not person.volunteer_opt_in:
+                return HttpResponseBadRequest("Volunteer consent withdrawn.")
+        else:
+            if not person_id or not person_id.isdecimal() or len(person_id) > 18:
+                return HttpResponseBadRequest("Select a valid employee for manual review.")
+            person = get_object_or_404(Person, pk=int(person_id))
 
         updates["person"] = person
 

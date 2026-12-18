@@ -1,0 +1,10 @@
+.match-media {display:flex; gap:2px; min-height:160px; background:#f2effb; color:#494361; align-items:center; justify-content:center; text-align:center;}
+.match-media a {display:grid; grid-template-rows:176px auto; flex:1; min-width:0; padding:10px 4px; gap:8px; color:#53417e; font-weight:600;}
+.match-media img {width:100%; height:100%; object-fit:contain; border-radius:10px;}
+.match-media a:hover {background:#e9e4fa;}
+.review-title {gap:6px; flex-wrap:wrap;}
+.review-body .review-title h3 {overflow-wrap:anywhere;}
+.review-body .status {position:static;}
+.review-body form {margin-top:14px;}
+.review-body p {overflow-wrap:anywhere; line-height:1.55; margin:8px 0;}
+.review-grid .empty {grid-column:1/-1;}

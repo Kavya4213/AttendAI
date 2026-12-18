@@ -1,10 +1,99 @@
-{% extends "premium/base.html" %}{% block title %}Verification{% endblock %}{% block breadcrumb %}Verification{% endblock %}{% block content %}
-<header class="page-head"><div><h1>Verification<span>.</span></h1><p>Manually verify evidence before assigning attendance.</p></div>{% if perms.attendance.view_demoattendance or perms.attendance.view_attendance %}<a href="{% url 'daily_report' %}" class="btn neutral">Attendance reports <svg><use href="#i-arrow"/></svg></a>{% endif %}</header>
-<div class="metrics three"><article class="metric lavender"><span>Suggestions</span><strong>{{ total }}</strong><small>Selected dataset</small></article><article class="metric coral"><span>Pending</span><strong>{{ pending }}</strong><small>Awaiting review</small></article><article class="metric mint"><span>Reviewed</span><strong>{{ reviewed }}</strong><small>Confirmed or rejected</small></article></div>
-<div class="notice">Synthetic demo suggestions are simulated; volunteer matching is opt-in and demo-only. Uncertain volunteer matches cannot be confirmed. Detection-only evidence requires independent manual verification.</div>
-<section class="panel"><div class="panel-head"><div><h2>Review queue</h2><p>Up to 200 matching suggestions</p></div><form class="search" method="get"><label class="sr-only" for="mode">Dataset</label><select id="mode" name="mode"><option value="all" {% if mode == 'all' %}selected{% endif %}>All datasets</option><option value="demo" {% if mode == 'demo' %}selected{% endif %}>Demo</option><option value="real" {% if mode == 'real' %}selected{% endif %}>Real</option></select><label class="sr-only" for="decision">Decision</label><select name="decision" id="decision"><option value="pending" {% if decision == 'pending' %}selected{% endif %}>Pending</option><option value="all" {% if decision == 'all' %}selected{% endif %}>All decisions</option><option value="confirmed" {% if decision == 'confirmed' %}selected{% endif %}>Confirmed</option><option value="rejected" {% if decision == 'rejected' %}selected{% endif %}>Rejected</option></select><button class="btn neutral">Filter</button></form></div>
-<div class="review-grid">{% for suggestion in suggestions %}<article class="review-card"><div class="review-image">{% if suggestion.crop %}<a href="{% url 'evidence' suggestion.pk %}" target="_blank" rel="noopener"><img src="{% url 'evidence' suggestion.pk %}" alt="Detection evidence" loading="lazy"></a>{% else %}<span><svg><use href="#i-scan"/></svg><small>No saved image</small></span>{% endif %}<span class="status {{ suggestion.decision }}">{{ suggestion.get_decision_display }}</span></div><div class="review-body"><div class="review-title"><h3>{% if suggestion.person %}{{ suggestion.person.name }}{% else %}Unknown{% endif %}</h3>{% if suggestion.recording.volunteer_matching %}<span class="pill lavender">Volunteer demo</span>{% elif suggestion.recording.demo_mode %}<span class="pill lavender">Simulated</span>{% else %}<span class="pill sky">Detection only</span>{% endif %}</div><p>Recording #{{ suggestion.recording_id }} · {{ suggestion.first_seen_offset|floatformat:2 }}s{% if suggestion.recording.volunteer_matching and suggestion.person %} · cosine {{ suggestion.similarity_score|floatformat:3 }}{% endif %}</p>{% if suggestion.decision == 'pending' and perms.attendance.change_matchsuggestion %}<form method="post" action="{% url 'review_decision' suggestion.pk %}">{% csrf_token %}{% if suggestion.recording.volunteer_matching %}
-{% if suggestion.person and suggestion.person.volunteer_opt_in %}<input type="hidden" name="person_id" value="{{ suggestion.person_id }}"><p>Proposed volunteer: {{ suggestion.person.employee_id }} — {{ suggestion.person.name }}. Confirm only after independent review.</p>
-{% else %}<p>Unknown or consent withdrawn — review and reject only.</p>{% endif %}
-{% else %}<label for="person-{{ suggestion.pk }}">Verified employee</label><select name="person_id" id="person-{{ suggestion.pk }}"><option value="">Select employee</option>{% for person in people %}<option value="{{ person.pk }}" {% if suggestion.person_id == person.pk %}selected{% endif %}>{{ person.employee_id }} — {{ person.name }}</option>{% endfor %}</select>{% endif %}<div class="actions">{% if not suggestion.recording.volunteer_matching or suggestion.person and suggestion.person.volunteer_opt_in %}<button class="btn success small" name="decision" value="confirmed">Confirm</button>{% endif %}<button class="btn danger small" name="decision" value="rejected">Reject</button></div></form>{% elif suggestion.decision != 'pending' %}<p>Reviewed by {{ suggestion.reviewed_by.username|default:"Staff" }} · {{ suggestion.reviewed_at|date:"d M H:i" }}</p>{% endif %}</div></article>{% empty %}<div class="empty"><span class="empty-icon"><svg><use href="#i-scan"/></svg></span><h3>No matching suggestions</h3><p>Process a recording or change your filters.</p></div>{% endfor %}</div></section>
+{% extends "premium/base.html" %}
+{% load static %}
+{% block title %}Verification{% endblock %}
+{% block breadcrumb %}Verification{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'premium/match-review.css' %}">
+<header class="page-head"><div><h1>Verification<span>.</span></h1><p>Review each suggestion before recording attendance.</p></div>
+{% if perms.attendance.view_demoattendance or perms.attendance.view_attendance %}
+<a href="{% url 'daily_report' %}?mode={% if mode == 'real' %}real{% else %}demo{% endif %}" class="btn neutral">Attendance reports <svg><use href="#i-arrow"/></svg></a>{% endif %}</header>
+<div class="metrics three">
+  <article class="metric lavender"><span>Suggestions</span><strong>{{ total }}</strong><small>Selected queue</small></article>
+  <article class="metric coral"><span>Pending</span><strong>{{ pending }}</strong><small>Awaiting review</small></article>
+  <article class="metric mint"><span>Reviewed</span><strong>{{ reviewed }}</strong><small>Accepted or declined</small></article>
+</div>
+{% if mode == 'matches' %}
+<p class="notice">SFace compares the video with opted-in volunteers. Accept only a match you can independently verify. Decisions affect demo records only.</p>
+{% elif mode == 'simulation' %}
+<p class="notice">Simulation creates sample names and an unknown card without analyzing faces. To see images, upload a new authorized clip using the SFace demo.</p>
+{% elif mode == 'real' %}
+<p class="notice">Real records require manual identification. Confirming creates official attendance. SFace is disabled here.</p>
+{% endif %}
+<section class="panel">
+<div class="panel-head"><div><h2>{% if recording %}Recording #{{ recording }}{% else %}Review queue{% endif %}</h2>
+{% if recording %}<a class="text-link" href="{% url 'review' %}?mode={{ mode }}">Show all recordings in this queue</a>{% else %}<p>Up to 200 suggestions, newest recording first</p>{% endif %}</div>
+<form class="search" method="get">
+  <label class="sr-only" for="mode">Review queue</label>
+  <select id="mode" name="mode">
+    <option value="matches" {% if mode == 'matches' %}selected{% endif %}>SFace matches</option>
+    <option value="simulation" {% if mode == 'simulation' %}selected{% endif %}>Simulation</option>
+    <option value="real" {% if mode == 'real' %}selected{% endif %}>Real · manual review</option>
+    {% if mode == 'demo' %}<option value="demo" selected>All demo</option>{% endif %}
+    {% if mode == 'all' %}<option value="all" selected>All datasets</option>{% endif %}
+  </select>
+  {% if recording %}<input type="hidden" name="recording" value="{{ recording }}">{% endif %}
+  <label class="sr-only" for="decision">Decision</label>
+  <select name="decision" id="decision">
+    <option value="pending" {% if decision == 'pending' %}selected{% endif %}>Pending</option>
+    <option value="all" {% if decision == 'all' %}selected{% endif %}>All decisions</option>
+    <option value="confirmed" {% if decision == 'confirmed' %}selected{% endif %}>Accepted</option>
+    <option value="rejected" {% if decision == 'rejected' %}selected{% endif %}>Declined</option>
+  </select>
+  <button class="btn neutral">Filter</button>
+</form></div>
+<div class="review-grid">
+{% for suggestion in suggestions %}
+<article class="review-card">
+  <div class="match-media">
+    {% if suggestion.crop %}
+    <a href="{% url 'evidence' suggestion.pk %}" target="_blank" rel="noopener">
+      <img src="{% url 'evidence' suggestion.pk %}" alt="Video evidence" loading="lazy"><small>Video</small>
+    </a>
+    {% if suggestion.recording.volunteer_matching and suggestion.person.volunteer_opt_in and perms.attendance.view_referencephoto %}
+    <a href="{% url 'evidence' suggestion.pk %}?reference=1" target="_blank" rel="noopener">
+      <img src="{% url 'evidence' suggestion.pk %}?reference=1" alt="Reference unavailable" loading="lazy"><small>First reference</small>
+    </a>
+    {% endif %}
+    {% elif suggestion.recording.demo_mode and not suggestion.recording.volunteer_matching %}
+      <p>Simulation<br><small>No video image was created.</small></p>
+    {% else %}<p>Evidence unavailable</p>{% endif %}
+  </div>
+  <div class="review-body">
+    <div class="review-title"><h3>{{ suggestion.person.name|default:"Unknown" }}</h3><span class="status {{ suggestion.decision }}">{{ suggestion.get_decision_display }}</span></div>
+    <p>{% if suggestion.person %}ID {{ suggestion.person.employee_id }} · {% endif %}Recording #{{ suggestion.recording_id }}{% if suggestion.crop %} · {{ suggestion.first_seen_offset|floatformat:2 }}s{% endif %}</p>
+    {% if suggestion.recording.volunteer_matching %}
+    <span class="pill lavender">Volunteer demo · SFace</span>
+    {% if suggestion.person %}<p>Cosine similarity {{ suggestion.similarity_score|floatformat:3 }}</p>{% endif %}
+    {% elif suggestion.recording.demo_mode %}<span class="pill lavender">Simulation</span>
+    {% else %}<span class="pill sky">Real · detection only</span>{% endif %}
+    {% if suggestion.decision == 'pending' and perms.attendance.change_matchsuggestion %}
+    <form method="post" action="{% url 'review_decision' suggestion.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <input type="hidden" name="filter_decision" value="{{ decision }}">
+      {% if recording %}<input type="hidden" name="recording" value="{{ recording }}">{% endif %}
+      {% if not suggestion.recording.demo_mode %}
+      <label for="person-{{ suggestion.pk }}">Manually verified employee</label>
+      <select name="person_id" id="person-{{ suggestion.pk }}"><option value="">Select employee</option>
+        {% for person in people %}<option value="{{ person.pk }}">{{ person.employee_id }} — {{ person.name }}</option>{% endfor %}
+      </select>
+      {% elif suggestion.recording.volunteer_matching and not suggestion.person.volunteer_opt_in %}
+      <p>Unknown or consent withdrawn. Only decline is available.</p>
+      {% endif %}
+      <div class="actions">
+        {% if not suggestion.recording.demo_mode or suggestion.person and not suggestion.recording.volunteer_matching or suggestion.person.volunteer_opt_in %}
+        <button class="btn success small" name="decision" value="confirmed">Accept</button>
+        {% endif %}
+        <button class="btn danger small" name="decision" value="rejected">Decline</button>
+      </div>
+    </form>
+    {% elif suggestion.decision != 'pending' %}<p>Reviewed by {{ suggestion.reviewed_by.username|default:"Staff" }} · {{ suggestion.reviewed_at|date:"d M H:i" }}</p>{% endif %}
+  </div>
+</article>
+{% empty %}
+<div class="empty"><span class="empty-icon"><svg><use href="#i-scan"/></svg></span><h3>No suggestions in this view</h3>
+{% if mode == 'matches' %}<p>Choose Simulation to find old sample cards. For new matches, upload an authorized SFace demo, queue it and run the worker.</p>{% else %}<p>Check the recording status or change your filters.</p>{% endif %}
+</div>
+{% endfor %}
+</div></section>
 {% endblock %}

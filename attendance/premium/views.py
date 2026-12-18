@@ -9,7 +9,9 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, ImageField
+from django.db.models import Count
+from django.db import transaction
+from urllib.parse import urlencode
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,6 +20,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from ..models import Person, ReferencePhoto, Recording, MatchSuggestion, Attendance, DemoAttendance
 from .. import views as original_views
+from ..models import check_roster
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -56,6 +59,7 @@ class PersonForm(forms.ModelForm):
     class Meta:
         model = Person
         fields = ("employee_id", "name", "volunteer_opt_in")
+        labels = {"volunteer_opt_in": "Enroll in the SFace demo (up to five volunteers)"}
 
 
 class RecordingForm(forms.ModelForm):
@@ -65,14 +69,39 @@ class RecordingForm(forms.ModelForm):
         initial=lambda: timezone.localtime(timezone.now()).replace(second=0,microsecond=0),
         help_text="Local recording start time (India). Use the actual recording start, not the upload time.",
     )
-    demo_mode = forms.BooleanField(
-        required=False, initial=True,
-        help_text="Demo results are separate from official attendance.",
+    processing = forms.ChoiceField(
+        label="Processing mode",
+        choices=[
+            ("", "Choose how to process this clip"),
+            ("sface", "SFace demo · compare faces with reference photos"),
+            ("real", "Real · detect faces for manual identification"),
+            ("simulation", "Simulation · sample cards without face images"),
+        ],
+        help_text="Only SFace compares faces. SFace and simulation write demo records only.",
     )
+    volunteer_matching = forms.BooleanField(
+        required=False,
+        label="SFace only — I have documented consent from everyone in this clip.",
+        help_text="Leave unchecked for Real or Simulation.",
+    )
+
     class Meta:
         model = Recording
-        fields = ("video", "start_time", "demo_mode", "volunteer_matching")
+        fields = ("video", "start_time", "processing", "volunteer_matching")
         widgets = {"video": forms.ClearableFileInput(attrs={"accept": ".mp4,video/mp4"})}
+
+    def clean(self):
+        data = super().clean()
+        mode = data.get("processing")
+        consent = data.get("volunteer_matching", False)
+        self.instance.demo_mode = mode != "real"
+        if mode and consent != (mode == "sface"):
+            self.add_error("volunteer_matching", (
+                "SFace requires documented consent from everyone in the video."
+                if mode == "sface" else "Only select this checkbox for the SFace demo."
+            ))
+        return data
+
     def clean_video(self):
         f = self.cleaned_data["video"]
         if not f.name.lower().endswith(".mp4") or not 0 < f.size <= 50 * 1024 * 1024:
@@ -157,16 +186,20 @@ def employees(request):
     check(request.user,Person)
     from django.db.models import Q
     query=request.GET.get("q","").strip()[:100]
-    people=Person.objects.all().order_by("employee_id")
+    people=Person.objects.annotate(photo_count=Count("reference_photos")).order_by("employee_id")
     if query:
         people=people.filter(Q(employee_id__icontains=query)|Q(name__icontains=query))
-    return render(request,"premium/employees.html",{"people":people[:200],"query":query,"total":people.count()})
+    return render(request,"premium/employees.html",{"people":people[:200],"query":query,"total":people.count(),
+        "opted_count":Person.objects.filter(volunteer_opt_in=True).count()})
 
 
 @staff
 @require_http_methods(["GET","POST"])
+@transaction.atomic
 def employee_form(request, pk=None):
     check(request.user,Person,"change" if pk else "add")
+    if request.method == "POST" and request.POST.get("volunteer_opt_in"):
+        list(Person.objects.select_for_update().filter(volunteer_opt_in=True).order_by("pk").values_list("pk", flat=True))
     person=get_object_or_404(Person,pk=pk) if pk else None
     form=PersonForm(request.POST if request.method=="POST" else None,instance=person)
     if request.method=="POST" and form.is_valid():
@@ -178,24 +211,24 @@ def employee_form(request, pk=None):
 
 @staff
 @require_http_methods(["GET","POST"])
+@transaction.atomic
 def reference_form(request, pk):
-    check(request.user,ReferencePhoto,"add")
-    check(request.user,Person)
-    person=get_object_or_404(Person,pk=pk)
-    fields=[f.name for f in ReferencePhoto._meta.fields if isinstance(f,ImageField)]
-    if len(fields)!=1:
-        return HttpResponseBadRequest("ReferencePhoto image field could not be determined.")
-    form_class=forms.modelform_factory(ReferencePhoto,fields=fields)
-    form=form_class(request.POST if request.method=="POST" else None,request.FILES if request.method=="POST" else None)
-    if request.method=="POST" and form.is_valid():
-        image=form.cleaned_data[fields[0]]
-        if image.size > 10*1024*1024:
-            form.add_error(fields[0],"Image must be at most 10 MiB.")
-        else:
-            obj=form.save(commit=False); obj.person=person; obj.save()
-            messages.success(request,"Reference image saved privately.")
-            return redirect("employees")
-    return render(request,"premium/form.html",{"form":form,"heading":"Add reference photo","description":f"Authorized reference image for {person.employee_id}. Use 2–3 clear photos with one face each for consenting demo volunteers.","back":"employees","section":"employees"})
+    check(request.user, ReferencePhoto, "add")
+    check(request.user, Person)
+    person = get_object_or_404(Person.objects.select_for_update(), pk=pk)
+    form_class = forms.modelform_factory(ReferencePhoto, fields=["image"])
+    form = form_class(request.POST if request.method=="POST" else None,
+                      request.FILES if request.method=="POST" else None,
+                      instance=ReferencePhoto(person=person))
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Reference image saved privately.")
+        return redirect("employees")
+    return render(request, "premium/form.html", {
+        "form":form, "heading":"Add reference photo",
+        "description":f"{person.employee_id} · {person.name} · {person.reference_photos.count()} of 3 photos saved. Use a different, clear photo with exactly one face.",
+        "back":"employees", "section":"employees",
+    })
 
 
 @staff
@@ -213,7 +246,11 @@ def recordings(request):
 @require_http_methods(["GET","POST"])
 def upload(request):
     check(request.user,Recording,"add")
-    form=RecordingForm(request.POST if request.method=="POST" else None,request.FILES if request.method=="POST" else None)
+    data = request.POST.copy() if request.method == "POST" else None
+    # Accept the existing offline test client's explicit pair of flags.
+    if data is not None and "processing" not in data and data.get("demo_mode") == data.get("volunteer_matching") == "on":
+        data["processing"] = "sface"
+    form = RecordingForm(data, request.FILES if data is not None else None)
     if request.method=="POST" and form.is_valid():
         obj=form.save(commit=False)
         obj.status=Recording.Status.UPLOADED
@@ -227,6 +264,12 @@ def upload(request):
 @require_POST
 def queue(request,pk):
     check(request.user,Recording,"change")
+    if Recording.objects.filter(pk=pk, volunteer_matching=True).exists():
+        try:
+            check_roster()
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+            return redirect("recordings")
     count=Recording.objects.filter(pk=pk,status__in=[Recording.Status.UPLOADED,Recording.Status.FAILED]).update(status=Recording.Status.PENDING,error_message="")
     messages.success(request,"Recording queued. Start the worker if it is not running.") if count else messages.warning(request,"Recording is not eligible for queuing.")
     return redirect("recordings")
@@ -237,18 +280,33 @@ def queue(request,pk):
 def review(request):
     check(request.user,MatchSuggestion)
     check(request.user,Person)
-    mode=request.GET.get("mode","all")
-    decision=request.GET.get("decision","pending")
-    if mode not in ("all","demo","real") or decision not in ("all","pending","confirmed","rejected"):
+    mode = request.GET.get("mode", "matches")
+    decision = request.GET.get("decision", "pending")
+    recording = request.GET.get("recording", "")
+    filters = {
+        "matches": {"recording__volunteer_matching": True},
+        "simulation": {"recording__demo_mode": True, "recording__volunteer_matching": False},
+        "real": {"recording__demo_mode": False},
+        "demo": {"recording__demo_mode": True}, "all": {},
+    }
+    if mode not in filters or decision not in ("all", "pending", "confirmed", "rejected"):
         return HttpResponseBadRequest("Invalid filter")
-    qs=MatchSuggestion.objects.filter(recording__status=Recording.Status.COMPLETE).select_related("recording","person","reviewed_by").order_by("pk")
-    if mode!="all":
-        qs=qs.filter(recording__demo_mode=mode=="demo")
-    total=qs.count()
-    pending=qs.filter(decision=MatchSuggestion.Decision.PENDING).count()
-    if decision!="all":
-        qs=qs.filter(decision=decision)
-    return render(request,"premium/review.html",{"suggestions":qs[:200],"people":Person.objects.order_by("employee_id"),"mode":mode,"decision":decision,"total":total,"pending":pending,"reviewed":total-pending})
+    qs = MatchSuggestion.objects.filter(
+        recording__status=Recording.Status.COMPLETE, **filters[mode]
+    ).select_related("recording", "person", "reviewed_by").order_by("-recording_id", "pk")
+    if recording:
+        if not recording.isdecimal() or len(recording) > 18:
+            return HttpResponseBadRequest("Invalid recording")
+        qs = qs.filter(recording_id=int(recording))
+    total = qs.count()
+    pending = qs.filter(decision="pending").count()
+    if decision != "all":
+        qs = qs.filter(decision=decision)
+    return render(request, "premium/review.html", {
+        "suggestions":qs[:200], "people":Person.objects.order_by("employee_id"),
+        "mode":mode, "decision":decision, "recording":recording,
+        "total":total, "pending":pending, "reviewed":total-pending,
+    })
 
 
 @staff
@@ -256,6 +314,20 @@ def review(request):
 def evidence(request,suggestion_id):
     check(request.user,MatchSuggestion)
     item=get_object_or_404(MatchSuggestion,pk=suggestion_id,recording__status=Recording.Status.COMPLETE)
+    if request.GET.get("reference") == "1":
+        check(request.user, ReferencePhoto)
+        check(request.user, Person)
+        if not (item.recording.volunteer_matching and item.person and item.person.volunteer_opt_in):
+            raise Http404("No active reference")
+        photo = item.person.reference_photos.order_by("pk").first()
+        if not photo:
+            raise Http404("No reference")
+        try:
+            response = FileResponse(photo.image.open("rb"), content_type="image/png" if photo.image.name.lower().endswith(".png") else "image/jpeg")
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
+        except FileNotFoundError:
+            raise Http404("Reference unavailable")
     if not item.crop:
         raise Http404("Evidence not available")
     try:
@@ -270,7 +342,12 @@ def review_decision(request,suggestion_id):
     check(request.user,MatchSuggestion,"change")
     check(request.user,Person)
     # The existing view performs validation, atomic confirmation, and attendance creation.
-    return original_views.review_decision(request,suggestion_id)
+    response = original_views.review_decision(request, suggestion_id)
+    if response.status_code == 302 and "mode" in request.POST:
+        params = {k:request.POST[k] for k in ("mode", "recording") if request.POST.get(k)}
+        params["decision"] = request.POST.get("filter_decision", "pending")
+        return redirect(reverse("review") + "?" + urlencode(params))
+    return response
 
 
 def records_for(request):
